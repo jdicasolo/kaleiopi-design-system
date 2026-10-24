@@ -45,7 +45,7 @@ function useMockAssistant(initial: AssistantMessage[] = [], reply = (text: strin
 }
 
 const meta = {
-  title: 'Components/Assistant',
+  title: 'AI Assistant/Assistant',
   component: Assistant,
   args: { messages: [], onSend: fn(), subtitle: 'MPIM 6750 · Answers from this room', className: 'h-[32rem]' },
   decorators: [(Story) => <div style={{ width: 380 }}><Story /></div>],

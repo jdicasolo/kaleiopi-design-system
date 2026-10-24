@@ -59,4 +59,10 @@ export {
 export { Toggle, type ToggleProps } from './components/Toggle';
 export { Tooltip, type TooltipProps } from './components/Tooltip';
 export { UserTable, DEFAULT_ROLES, type UserTableProps, type KaleiopiUser, type UserRole, type RoleOption, type UserStatus, type ResendState } from './components/UserTable';
+// Study room: tab bar, tips, and one panel per study-materials tab.
+export * from './components/study-room';
+// Study room artifacts: what the panels open (taking a quiz, …).
+export * from './components/study-room-artifacts';
+// Calendar & schedule: the calendar page and the weekly schedule editor.
+export * from './components/calendar';
 export { cx } from './utils/cx';

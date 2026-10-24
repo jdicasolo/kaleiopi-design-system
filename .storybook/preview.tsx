@@ -13,7 +13,7 @@ const preview: Preview = {
       },
     },
     a11y: { test: 'error' },
-    options: { storySort: { order: ['Introduction', 'Foundations', 'Components'] } },
+    options: { storySort: { order: ['Introduction', 'Foundations', 'Components', 'AI Assistant', 'Study Room', 'Study Room Artifacts', 'Calendar & Schedule'] } },
   },
   initialGlobals: { backgrounds: { value: 'page' } },
 };
