@@ -81,6 +81,58 @@ export const NotInMaterials: Story = {
   },
 };
 
+/** `onSend` returned `false` (the message was over the app's length limit), so the typed text stays in the input. */
+export const DraftKeptAfterRejection: Story = {
+  render: function Render(args) {
+    const [messages, setMessages] = useState<AssistantMessage[]>([]);
+    const onSend = (text: string) => {
+      if (text.length > 20) {
+        setMessages([{ id: 'limit', role: 'assistant', status: 'error', content: 'That message is too long. Shorten it to 20 characters and send it again.' }]);
+        return false;
+      }
+      setMessages([{ id: 'ok', role: 'user', content: text }]);
+      return true;
+    };
+    return <Assistant {...args} messages={messages} onSend={onSend} />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByLabelText('Message the assistant');
+    await userEvent.type(input, 'This question is far too long to send');
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
+    await expect(await canvas.findByText(/Shorten it to 20 characters/)).toBeInTheDocument();
+    await expect(input).toHaveValue('This question is far too long to send');
+  },
+};
+
+/** At the daily limit: input, Send and suggestions are disabled, and the reason replaces the placeholder. */
+export const InputDisabledDailyLimit: Story = {
+  name: 'Input disabled (daily limit)',
+  args: {
+    messages: CONVERSATION,
+    suggestions: ROOM_SUGGESTIONS,
+    inputDisabled: true,
+    inputDisabledReason: 'Daily limit reached. You can ask again at 12:00 AM.',
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Message the assistant')).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: /Quiz me/ }), { pointerEventsCheck: 0 });
+    await expect(args.onSend).not.toHaveBeenCalled();
+  },
+};
+
+/** With `onSourceClick`, source chips are buttons, so the app can open the material or note in place. */
+export const ClickableSources: Story = {
+  args: { messages: CONVERSATION, onSourceClick: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Open My Cornell notes · Week 3' }));
+    await expect(args.onSourceClick).toHaveBeenCalledWith(expect.objectContaining({ id: 's2', kind: 'note' }));
+  },
+};
+
 /** Type a message: Enter sends, Shift+Enter adds a line. */
 export const Interactive: Story = {
   render: function Render(args) {
