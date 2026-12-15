@@ -36,8 +36,10 @@ export interface AssistantSuggestion {
 export interface AssistantProps {
   /** The conversation, oldest first. The app owns it, so an embedded and a modal assistant can share one thread. */
   messages: AssistantMessage[];
-  /** Called with the trimmed text when the student sends a message or picks a suggestion. */
-  onSend: (text: string) => void;
+  /** Called with the trimmed text when the student sends a message or picks a suggestion.
+   * Return `false` to keep the typed text in the input, e.g. when the app rejected it as too long.
+   * Returning nothing or `true` clears it. */
+  onSend: (text: string) => void | boolean;
   /** Waiting on a reply: shows a typing indicator and holds sending. */
   pending?: boolean;
   pendingLabel?: ReactNode;
@@ -65,6 +67,12 @@ export interface AssistantProps {
   autoFocus?: boolean;
   /** Set a height here (e.g. `h-[32rem]`); the conversation scrolls inside it. */
   className?: string;
+  /** Disables the input, Send button and suggestions without the typing indicator, e.g. at a daily limit. */
+  inputDisabled?: boolean;
+  /** Shown in place of the placeholder while `inputDisabled`, e.g. "Daily limit reached. You can ask again at 12:00 AM." */
+  inputDisabledReason?: string;
+  /** Called when a source chip is selected. When given, chips render as buttons and `href` is ignored. */
+  onSourceClick?: (source: AssistantSource) => void;
 }
 
 const SOURCE_KINDS: Record<AssistantSourceKind, { tone: BadgeTone; icon: string }> = {
@@ -94,6 +102,9 @@ export function Assistant({
   bare = false,
   autoFocus = false,
   className,
+  inputDisabled = false,
+  inputDisabledReason,
+  onSourceClick,
 }: AssistantProps) {
   const titleId = useId();
   const inputId = useId();
@@ -115,9 +126,8 @@ export function Assistant({
 
   const send = (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || pending) return false;
-    onSend(trimmed);
-    return true;
+    if (!trimmed || pending || inputDisabled) return false;
+    return onSend(trimmed) !== false;
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -169,7 +179,7 @@ export function Assistant({
             {greetingHint && <p className="text-xs text-gray-500 mt-1">{greetingHint}</p>}
           </div>
         ) : (
-          messages.map((m) => <Bubble key={m.id} message={m} />)
+          messages.map((m) => <Bubble key={m.id} message={m} onSourceClick={onSourceClick} />)
         )}
         {pending && (
           <div role="status" className="self-start flex items-center gap-2 rounded-2xl rounded-bl-md bg-gray-100 px-3.5 py-2.5 text-xs text-gray-600">
@@ -187,7 +197,7 @@ export function Assistant({
         {suggestions && suggestions.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Suggestions">
             {suggestions.map((s) => (
-              <Button key={s.prompt} variant="secondary" size="sm" pill disabled={pending} onClick={() => send(s.prompt)}>
+              <Button key={s.prompt} variant="secondary" size="sm" pill disabled={pending || inputDisabled} onClick={() => send(s.prompt)}>
                 {s.label}
               </Button>
             ))}
@@ -202,11 +212,17 @@ export function Assistant({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={placeholder}
+            placeholder={inputDisabled && inputDisabledReason ? inputDisabledReason : placeholder}
+            disabled={inputDisabled}
+            aria-describedby={inputDisabled && inputDisabledReason ? `${inputId}-reason` : undefined}
             className="resize-none! max-h-32 field-sizing-content"
           />
-          <Button type="submit" disabled={pending || !draft.trim()}>Send</Button>
+          <Button type="submit" disabled={pending || inputDisabled || !draft.trim()}>Send</Button>
         </form>
+        {inputDisabled && inputDisabledReason && (
+          // Visible as the placeholder; repeated here so screen readers announce it.
+          <p id={`${inputId}-reason`} role="status" className="sr-only">{inputDisabledReason}</p>
+        )}
         {disclaimer && <p className="text-[11px] text-gray-500 mt-2">{disclaimer}</p>}
       </div>
     </>
@@ -221,7 +237,7 @@ export function Assistant({
   );
 }
 
-function Bubble({ message }: { message: AssistantMessage }) {
+function Bubble({ message, onSourceClick }: { message: AssistantMessage; onSourceClick?: (source: AssistantSource) => void }) {
   const mine = message.role === 'user';
   const sources = message.sources ?? [];
   return (
@@ -253,7 +269,16 @@ function Bubble({ message }: { message: AssistantMessage }) {
               );
               return (
                 <li key={s.id}>
-                  {s.href ? (
+                  {onSourceClick ? (
+                    <button
+                      type="button"
+                      onClick={() => onSourceClick(s)}
+                      aria-label={`Open ${s.label}`}
+                      className="rounded-full cursor-pointer hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-kaleiopi-purple-400"
+                    >
+                      {badge}
+                    </button>
+                  ) : s.href ? (
                     <a href={s.href} className="rounded-full hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-kaleiopi-purple-400">
                       {badge}
                     </a>
